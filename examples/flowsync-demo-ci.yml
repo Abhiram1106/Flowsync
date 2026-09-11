@@ -1,0 +1,71 @@
+name: FlowSync Demo CI
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      fail:
+        description: Deliberately fail this demonstration run
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Capture actual start
+        run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Check runner
+        env:
+          SHOULD_FAIL: ${{ inputs.fail }}
+        run: |
+          node --version
+          if [ "$SHOULD_FAIL" = "true" ]; then exit 1; fi
+      - name: Optional fallback report
+        if: always()
+        env:
+          INGEST_URL: ${{ vars.FLOWSYNC_INGEST_URL }}
+          INGEST_TOKEN: ${{ secrets.FLOWSYNC_INGEST_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          SERVER_URL: ${{ github.server_url }}
+        shell: bash
+        run: |
+          if [ -z "$INGEST_URL" ] && [ -z "$INGEST_TOKEN" ]; then
+            echo "Primary GitHub workflow_run webhook will report this run."
+            exit 0
+          fi
+          if [ -z "$INGEST_URL" ] || [ -z "$INGEST_TOKEN" ]; then
+            echo "Configure both fallback URL and token." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import datetime, json, os, urllib.request
+          e=os.environ
+          if not e['INGEST_URL'].startswith('https://'):
+              raise SystemExit('Fallback requires HTTPS.')
+          owner,repo=e['REPOSITORY'].split('/',1)
+          timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00','Z')
+          payload=dict(deliveryId=e['RUN_ID']+':'+e['RUN_ATTEMPT']+':verify:completed',
+                       repositoryOwner=owner, repositoryName=repo, workflowName=e['WORKFLOW_NAME'],
+                       externalRunId=e['RUN_ID'], status=e['JOB_STATUS'], branch=e['BRANCH'],
+                       commitSha=e['SHA'], triggeredBy=e['ACTOR'], attempt=int(e['RUN_ATTEMPT']),
+                       startedAt=e['RUN_STARTED_AT'], completedAt=timestamp, updatedAt=timestamp,
+                       runUrl=e['SERVER_URL']+'/'+e['REPOSITORY']+'/actions/runs/'+e['RUN_ID'])
+          req=urllib.request.Request(e['INGEST_URL'],data=json.dumps(payload).encode(),
+                                     headers={'Content-Type':'application/json','X-FlowSync-Token':e['INGEST_TOKEN']})
+          try:
+              with urllib.request.urlopen(req,timeout=20) as response:
+                  if response.status != 200: raise SystemExit('Fallback report rejected.')
+              print('Fallback report accepted.')
+          except Exception:
+              raise SystemExit('Fallback report failed; inspect delivery metadata without exposing credentials.')
+          PY
+

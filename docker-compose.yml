@@ -1,0 +1,71 @@
+name: ${COMPOSE_PROJECT_NAME:-flowsync}
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/flowsync/mongo-replica-entrypoint.sh"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:?Set MONGO_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-flowsync_db}
+      MONGO_REPLICA_SET: ${MONGO_REPLICA_SET:-rs0}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?Set MONGO_REPLICA_KEY}
+    volumes:
+      - mongo_data:/data/db
+      - ./docker/mongo-replica-entrypoint.sh:/opt/flowsync/mongo-replica-entrypoint.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+          --eval 'try { quit(rs.status().myState === 1 ? 0 : 1) } catch (e) { if(e.code === 94) { rs.initiate({_id:process.env.MONGO_REPLICA_SET,members:[{_id:0,host:"mongodb:27017"}]}); } quit(1); }'
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 30
+    networks: [flowsync]
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?Set WEBHOOK_ENCRYPTION_KEY}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-900000}
+      REFRESH_TOKEN_EXPIRATION_MS: ${REFRESH_TOKEN_EXPIRATION_MS:-604800000}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set CORS_ALLOWED_ORIGINS}
+      SERVE_HTTPS: ${SERVE_HTTPS:-true}
+      WEBHOOK_AUDIT_RETENTION_DAYS: ${WEBHOOK_AUDIT_RETENTION_DAYS:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports: ["127.0.0.1:${BACKEND_PORT:-8080}:8080"]
+    networks: [flowsync]
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-}
+        VITE_REPOSITORY_URL: ${VITE_REPOSITORY_URL:-}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports: ["127.0.0.1:${FRONTEND_PORT:-8081}:80"]
+    networks:
+      flowsync:
+        ipv4_address: 172.30.0.10
+networks:
+  flowsync:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+volumes:
+  mongo_data:
+

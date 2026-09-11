@@ -1,0 +1,15 @@
+export const keys = {
+  projects: ['projects'],
+  pipelines: ['pipelines'],
+  runs: ['runs'],
+  dashboard: ['dashboard'],
+  incidents: ['incidents'],
+  notifications: ['notifications'],
+  unread: ['notifications', 'unread'],
+  environments: ['environments'],
+  deliveries: ['deliveries'],
+  audit: ['audit'],
+  users: ['users'],
+  search: ['search'],
+  analytics: ['analytics'],
+} as const;

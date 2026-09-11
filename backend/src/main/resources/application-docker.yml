@@ -1,0 +1,21 @@
+spring:
+  config:
+    activate:
+      on-profile: docker
+  data:
+    mongodb:
+      uri: ${MONGODB_URI}
+flowsync:
+  seed:
+    enabled: false
+logging:
+  structured:
+    format:
+      console: ecs
+server:
+  forward-headers-strategy: NATIVE
+  tomcat:
+    remoteip:
+      internal-proxies: '172\.30\.0\.10'
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto

@@ -1,0 +1,137 @@
+spring:
+  application:
+    name: flowsync
+  main:
+    banner-mode: "off"
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/flowsync_db?replicaSet=rs0}
+      auto-index-creation: false
+  jackson:
+    time-zone: UTC
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    log-request-details: false
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: NONE
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+  tomcat:
+    accesslog:
+      enabled: false
+    max-http-form-post-size: 1MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+      roles: ADMIN
+      probes:
+        enabled: false
+  info:
+    env:
+      enabled: false
+
+info:
+  app:
+    version: "@project.version@"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    persist-authorization: false
+    validator-url: ""
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+logging:
+  level:
+    root: INFO
+    com.flowsync: ${LOG_LEVEL:INFO}
+    org.mongodb.driver: WARN
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+
+flowsync:
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl-ms: ${JWT_EXPIRATION_MS:900000}
+    refresh-token-ttl-ms: ${REFRESH_TOKEN_EXPIRATION_MS:604800000}
+    bcrypt-strength: 12
+    minimum-password-length: 10
+    maximum-refresh-sessions: 5
+    maximum-refresh-rotations: 1024
+  webhook:
+    encryption-key: ${WEBHOOK_ENCRYPTION_KEY:}
+    audit-retention-days: ${WEBHOOK_AUDIT_RETENTION_DAYS:30}
+    maximum-body-bytes: 1048576
+    public-base-url: ${PUBLIC_BASE_URL:https://localhost:8443}
+  websocket:
+    ticket-ttl-seconds: 60
+    maximum-sessions-per-user: 5
+    maximum-subscriptions: 20
+    maximum-frame-bytes: 8192
+    idle-timeout-seconds: 90
+    maximum-tickets: 10000
+  security:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://localhost:5173}
+    serve-https: ${SERVE_HTTPS:true}
+  analytics:
+    window-size: 20
+    lookback-days: 30
+    minimum-samples: 5
+    recent-window-size: 5
+    streak-window-size: 200
+    current-duration-samples: 3
+    baseline-window-size: 20
+    baseline-minimum-samples: 5
+    success-weight: 55
+    recent-weight: 25
+    duration-weight: 20
+    streak-penalty: 5
+    maximum-penalized-streak: 5
+    duration-ratio-cutoffs: [1.10, 1.25, 1.50]
+    duration-factors: [1.00, 0.60, 0.30, 0.00]
+    excellent-minimum: 95
+    healthy-minimum: 80
+    warning-minimum: 60
+    regression-percent: 50
+    regression-minimum-delta-seconds: 30
+    long-running-floor-seconds: 600
+    long-running-multiplier: 2
+    long-running-scan-delay-ms: 60000
+  incident:
+    failure-threshold: 3
+    maximum-notes: 200
+    maximum-note-length: 2000
+  rate-limit:
+    auth-per-minute: 5
+    webhook-per-minute: 120
+    search-per-minute: 30
+    authenticated-per-minute: 300
+    maximum-buckets: 100000
+    bucket-idle-minutes: 10
+  seed:
+    enabled: ${SEED_DEMO_DATA:false}
+    admin-email: ${SEED_ADMIN_EMAIL:}
+    admin-password: ${SEED_ADMIN_PASSWORD:}
+    user-email: ${SEED_USER_EMAIL:}
+    user-password: ${SEED_USER_PASSWORD:}

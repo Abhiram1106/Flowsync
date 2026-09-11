@@ -1,0 +1,11 @@
+flowsync:
+  seed:
+    enabled: false
+  rate-limit:
+    auth-per-minute: 5000
+    authenticated-per-minute: 10000
+    webhook-per-minute: 10000
+    search-per-minute: 10000
+logging:
+  level:
+    com.flowsync: WARN

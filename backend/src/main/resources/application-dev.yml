@@ -1,0 +1,8 @@
+# This profile does not relax transport, token, or password policies.
+spring:
+  config:
+    activate:
+      on-profile: dev
+logging:
+  level:
+    com.flowsync: ${LOG_LEVEL:INFO}
